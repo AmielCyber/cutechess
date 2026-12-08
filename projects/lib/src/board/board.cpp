@@ -508,18 +508,8 @@ QString Board::fenString(FenNotation notation) const
 	return fen + vFenString(notation);
 }
 
-bool Board::setFenString(const QString& fen)
+bool Board::tryParseBoardSquares(const QString& fenPlacement, int& handPieceIndex)
 {
-	QStringList strList = fen.split(' ');
-	if (strList.isEmpty())
-		return false;
-
-	QStringList::iterator token = strList.begin();
-	if (token->length() < m_height * 2)
-		return false;
-
-	initialize();
-
 	int square = 0;
 	int rankEndSquare = 0;	// last square of the previous rank
 	int boardSize = m_width * m_height;
@@ -529,13 +519,13 @@ bool Board::setFenString(const QString& fen)
 		m_squares[i] = Piece::WallPiece;
 	m_key = 0;
 
+	// Parse Board Squares
 	// Get the board contents (squares)
-	int handPieceIndex = -1;
 	int maxsymlen = maxPieceSymbolLength();
 	QString pieceStr;
-	for (int i = 0; i < token->length(); i++)
+	for (int i = 0; i < fenPlacement.length(); i++)
 	{
-		QChar c = token->at(i);
+		QChar c = fenPlacement.at(i);
 
 		// Move to the next rank
 		if (c == '/')
@@ -576,9 +566,9 @@ bool Board::setFenString(const QString& fen)
 
 			int j;
 			int nempty;
-			if (i < (token->length() - 1) && token->at(i + 1).isDigit())
+			if (i < (fenPlacement.length() - 1) && fenPlacement.at(i + 1).isDigit())
 			{
-				nempty = QStringView{(*token)}.mid(i, 2).toInt();
+				nempty = QStringView{fenPlacement}.mid(i, 2).toInt();
 				i++;
 			}
 			else
@@ -598,9 +588,9 @@ bool Board::setFenString(const QString& fen)
 			return false;
 
 		// read ahead for multi-character symbols
-		for (int l = qMin(maxsymlen, token->length() - i); l > 0; l--)
+		for (int l = qMin(maxsymlen, fenPlacement.length() - i); l > 0; l--)
 		{
-			pieceStr = token->mid(i, l);
+			pieceStr = fenPlacement.mid(i, l);
 			Piece piece = pieceFromSymbol(pieceStr);
 			if (piece.isValid())
 			{
@@ -621,6 +611,40 @@ bool Board::setFenString(const QString& fen)
 	if (square != boardSize || square - rankEndSquare != m_width)
 		return false;
 
+	return true;
+}
+
+bool Board::tryParseHandPieces(const QString& fenPlacement, int handPieceIndex)
+{
+	return true;
+}
+
+bool Board::setFenString(const QString& fen)
+{
+	// Split FEN Input
+	QStringList strList = fen.split(' ');
+	if (strList.isEmpty())
+		return false;
+
+	// Validate FEN Input
+	QStringList::iterator token = strList.begin();
+	if (token->length() < m_height * 2)
+		return false;
+
+	// Initialize Board State
+	initialize();
+
+	for (int i = 0; i < m_squares.size(); i++)
+		m_squares[i] = Piece::WallPiece;
+	m_key = 0;
+
+	// Parse Board Squares
+	// Get the board contents (squares)
+	int handPieceIndex = -1;
+	if(!tryParseBoardSquares(*token, handPieceIndex))
+		return false;
+
+	// Parse Hand Pieces
 	// Hand pieces
 	m_reserve[Side::White].clear();
 	m_reserve[Side::Black].clear();
@@ -652,6 +676,7 @@ bool Board::setFenString(const QString& fen)
 		}
 	}
 
+	// Determine
 	// Side to move
 	if (++token == strList.end())
 		return false;
@@ -660,6 +685,7 @@ bool Board::setFenString(const QString& fen)
 	if (m_side.isNull())
 		return false;
 
+	// Reset Game History
 	m_moveHistory.clear();
 	m_startingFen = fen;
 
@@ -670,9 +696,11 @@ bool Board::setFenString(const QString& fen)
 	if (!vSetFenString(strList))
 		return false;
 
+	// Update Zobrist Hash
 	if (m_side == Side::White)
 		xorKey(m_zobrist->side());
 
+	// Validate Position
 	if (!isLegalPosition())
 		return false;
 
