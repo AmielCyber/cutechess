@@ -27,6 +27,9 @@ class tst_Board: public QObject
 		void perft_data() const;
 		void perft();
 
+		void invalidFenStrings_data() const;
+		void invalidFenStrings();
+
 		void cleanupTestCase();
 	
 	private:
@@ -1848,6 +1851,40 @@ void tst_Board::perft()
 	setVariant(variant);
 	QVERIFY(m_board->setFenString(fen));
 	QCOMPARE(smpPerft(m_board, depth), nodecount);
+}
+
+void tst_Board::invalidFenStrings_data() const
+{
+	QTest::addColumn<QString>("variant");
+	QTest::addColumn<QString>("fen");
+
+	QTest::newRow("Rank Too Wide")
+		<< "standard"
+		<< "rnbqkbnr/pppppppp/9/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	QTest::newRow("Rank Too Narrow")
+		<< "standard"
+		<< "rnbqkbnr/pppppppp/7/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	QTest::newRow("Missing Rank")
+		<< "standard"
+		<< "rnbqkbnr/pppppppp/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	QTest::newRow("Invalid Piece Symbol")
+		<< "standard"
+		<< "rnbqkbn?/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	QTest::newRow("Invalid Reserve Symbol")
+		<< "crazyhouse"
+		<< "r1bqkbnr/pp3ppp/2ppp3/8/2BQP3/2N5/PPP2PPP/R1B2RK1[?] b kq - 0 1";
+	QTest::newRow("Invalid Reserve Count")
+		<< "crazyhouse"
+		<< "r1bqkbnr/pp3ppp/2ppp3/8/2BQP3/2N5/PPP2PPP/R1B2RK1[0P] b kq - 0 1";
+}
+
+void tst_Board::invalidFenStrings()
+{
+	QFETCH(QString, variant);
+	QFETCH(QString, fen);
+
+	setVariant(variant);
+	QVERIFY(!m_board->setFenString(fen));
 }
 
 QTEST_MAIN(tst_Board)
