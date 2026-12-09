@@ -173,6 +173,22 @@ class LIB_EXPORT Board
 		 * \note This is not always the same as \a defaultFenString().
 		 */
 		QString startingFenString() const;
+		/**
+		 * @brief tryParseBoardSquares Attempt to parse the layout of a board from the FEN placement of a FEN string.
+		 * @param fenPlacement The FEN placement section of the FEN string.
+		 * @param handPieceIndex Mutable variable that updates the hand piece index where the reserve pieces are located,
+		 * if the board supports it.
+		 * @return True if tryParseBoardSquares successfully parses the FEN placement of a FEN String
+		 */
+		bool tryParseBoardSquares(const QString& fenPlacement, int& handPieceIndex);
+		/**
+		 * @brief tryParseHandPieces Attempts to parse the hand pieces of a board from the FEN placement of a FEN string.
+		 * @param fenPlacement The FEN placement section of the FEN string.
+		 * @param handPieceIndex The hand piece index where the reserve pieces are located.
+		 * if the board supports it.
+		 * @return True if tryParseHandPieces successfully parses the FEN placement
+		 */
+		bool tryParseHandPieces(const QString& fenPlacement, int handPieceIndex);
 		/*!
 		 * Sets the board position according to a FEN string.
 		 *
