@@ -616,6 +616,37 @@ bool Board::tryParseBoardSquares(const QString& fenPlacement, int& handPieceInde
 
 bool Board::tryParseHandPieces(const QString& fenPlacement, int handPieceIndex)
 {
+	// Parse Hand Pieces
+	// Hand pieces
+	m_reserve[Side::White].clear();
+	m_reserve[Side::Black].clear();
+	if (handPieceIndex != -1)
+	{
+		for (int i = handPieceIndex; i < fenPlacement.length(); i++)
+		{
+			QChar c = fenPlacement.at(i);
+			if (c == ']')
+				break;
+			if (c == '-' && i == handPieceIndex)
+				continue;
+
+			int count = 1;
+			if (c.isDigit())
+			{
+				count = c.digitValue();
+				if (count <= 0)
+					return false;
+				++i;
+				if (i >= fenPlacement.length() - 1)
+					return false;
+				c = fenPlacement.at(i);
+			}
+			Piece tmp = pieceFromSymbol(c);
+			if (!tmp.isValid())
+				return false;
+			addToReserve(tmp, count);
+		}
+	}
 	return true;
 }
 
@@ -634,47 +665,12 @@ bool Board::setFenString(const QString& fen)
 	// Initialize Board State
 	initialize();
 
-	for (int i = 0; i < m_squares.size(); i++)
-		m_squares[i] = Piece::WallPiece;
-	m_key = 0;
-
-	// Parse Board Squares
-	// Get the board contents (squares)
 	int handPieceIndex = -1;
 	if(!tryParseBoardSquares(*token, handPieceIndex))
 		return false;
 
-	// Parse Hand Pieces
-	// Hand pieces
-	m_reserve[Side::White].clear();
-	m_reserve[Side::Black].clear();
-	if (handPieceIndex != -1)
-	{
-		for (int i = handPieceIndex; i < token->length(); i++)
-		{
-			QChar c = token->at(i);
-			if (c == ']')
-				break;
-			if (c == '-' && i == handPieceIndex)
-				continue;
-
-			int count = 1;
-			if (c.isDigit())
-			{
-				count = c.digitValue();
-				if (count <= 0)
-					return false;
-				++i;
-				if (i >= token->length() - 1)
-					return false;
-				c = token->at(i);
-			}
-			Piece tmp = pieceFromSymbol(c);
-			if (!tmp.isValid())
-				return false;
-			addToReserve(tmp, count);
-		}
-	}
+	if(!tryParseHandPieces(*token, handPieceIndex))
+		return false;
 
 	// Determine
 	// Side to move
