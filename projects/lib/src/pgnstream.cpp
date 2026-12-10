@@ -346,9 +346,12 @@ void PgnStream::parseComment(char opBracket)
 	{
 		if (c == opBracket)
 			level++;
-		else if (c == clBracket && --level <= 0)
-			break;
-
+		else if(c == clBracket)
+		{
+			--level;
+			if(level <= 0)
+				break;
+		}
 		if (c != '\n' || !m_tokenString.isEmpty())
 			m_tokenString.append(c);
 	}
