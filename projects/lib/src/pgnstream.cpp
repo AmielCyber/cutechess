@@ -48,8 +48,12 @@ void skipSection(PgnStream* in, char start)
 	char c;
 	while ((c = in->readChar()) != 0)
 	{
-		if (c == end && --level == 0)
-			break;
+		if(c == end)
+		{
+			--level;
+			if(level == 0)
+				break;
+		}
 		if (c == start)
 			level++;
 	}
