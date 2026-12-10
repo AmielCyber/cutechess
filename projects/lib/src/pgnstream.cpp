@@ -48,8 +48,12 @@ void skipSection(PgnStream* in, char start)
 	char c;
 	while ((c = in->readChar()) != 0)
 	{
-		if (c == end && --level == 0)
-			break;
+		if(c == end)
+		{
+			--level;
+			if(level == 0)
+				break;
+		}
 		if (c == start)
 			level++;
 	}
@@ -342,9 +346,12 @@ void PgnStream::parseComment(char opBracket)
 	{
 		if (c == opBracket)
 			level++;
-		else if (c == clBracket && --level <= 0)
-			break;
-
+		else if(c == clBracket)
+		{
+			--level;
+			if(level <= 0)
+				break;
+		}
 		if (c != '\n' || !m_tokenString.isEmpty())
 			m_tokenString.append(c);
 	}
