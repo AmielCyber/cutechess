@@ -9,6 +9,8 @@ class tst_PgnStream: public QObject
 private slots:
 	void nextGame_data();
 	void nextGame();
+	void nextRead_data();
+	void nextRead();
 };
 
 void tst_PgnStream::nextGame_data()
@@ -58,6 +60,54 @@ void tst_PgnStream::nextGame()
 		QCOMPARE(stream.tagName(), QByteArray("Event"));
 		QCOMPARE(stream.tagValue(), QByteArray("Actual"));
 	}
+}
+
+void tst_PgnStream::nextRead_data()
+{
+	QTest::addColumn<QByteArray>("comment");
+	QTest::addColumn<QByteArray>("expected");
+
+	QTest::newRow("simple-comment")
+		<< QByteArray("{Good move}")
+		<< QByteArray("Good move");
+	QTest::newRow("nested-comment")
+		<< QByteArray("{Outer {Inner} End}")
+		<< QByteArray("Outer {Inner} End");
+	QTest::newRow("nested-variation")
+		<< QByteArray("(e4 (d4) e5)")
+		<< QByteArray("e4 (d4) e5");
+
+}
+
+void tst_PgnStream::nextRead()
+{
+	// Arrange
+	QFETCH(QByteArray, comment);
+	QFETCH(QByteArray, expected);
+
+	QByteArray pgn = "[Event \"Test\"]\n" + comment + " *";
+
+	QBuffer buffer(&pgn);
+	QVERIFY(buffer.open(QIODevice::ReadOnly));
+	PgnStream stream(&buffer);
+
+	// Position stream to the comment
+	QVERIFY(stream.nextGame());
+	QCOMPARE(stream.readNext(), PgnStream::PgnTag);
+
+	// Act
+	// Read comment from stream
+	auto result = stream.readNext();
+
+	// Assert
+	QCOMPARE(result, PgnStream::PgnComment);
+	// Comment is extracted without sorrounding comment blocks
+	QCOMPARE(stream.tokenString(), expected);
+
+	// Assert parsing comment stop at the correct delimeter
+	// Should be at the PGN game result string
+	QCOMPARE(stream.readNext(), PgnStream::PgnResult);
+	QCOMPARE(stream.tokenString(), QByteArray("*"));
 }
 
 QTEST_APPLESS_MAIN(tst_PgnStream)
