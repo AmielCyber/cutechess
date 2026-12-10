@@ -132,12 +132,17 @@ QString MoveEvaluation::scoreText() const
 			str += "+";
 
 		// Detect mate-in-n scores
-		if (absScore > MATE_SCORE - 200
-		&&  (absScore = 1000 - (absScore % 1000)) < 200)
+		if(absScore > MATE_SCORE - 200)
 		{
-			if (m_score < 0)
-				str += "-";
-			str += "M" + QString::number(absScore);
+			int mateDistance = 1000 - (absScore % 1000);
+			if(mateDistance < 200)
+			{
+				if (m_score < 0)
+					str += "-";
+				str += "M" + QString::number(mateDistance);
+			}
+			else
+				str += QString::number(double(m_score) / 100.0, 'f', 2);
 		}
 		else
 			str += QString::number(double(m_score) / 100.0, 'f', 2);
