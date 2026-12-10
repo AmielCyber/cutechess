@@ -8,6 +8,8 @@
 #include <enginespinoption.h>
 #include <enginetextoption.h>
 #include <enginecombooption.h>
+#include <QSignalSpy>
+#include <memory>
 
 class tst_UciEngine: public UciEngine
 {
@@ -29,6 +31,8 @@ class tst_UciEngine: public UciEngine
 		void testParseOptionString();
 		void testParseOptionCombo_data();
 		void testParseOptionCombo();
+		// UciEngine::parseLine
+		void testParseLineBestMoveValid();
 };
 
 tst_UciEngine::tst_UciEngine()
@@ -319,6 +323,42 @@ void tst_UciEngine::testParseOptionCombo()
 	QCOMPARE(opt->defaultValue(), QVariant(value));
 	QCOMPARE(opt->choices(), choices);
 	delete opt;
+}
+
+void tst_UciEngine::testParseLineBestMoveValid()
+{
+	// Arrange
+	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
+
+	// Verify board creation
+	QVERIFY(board != nullptr);
+	QVERIFY(board->setFenString(board->defaultFenString()));
+
+	// Set Board and state of uci enginge
+	setBoard(board.get(), Chess::Side::White);
+	setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
+	setState(Thinking);
+
+	Chess::Move expectedMove = board->moveFromString("e2e4");
+
+	// Set up spy on move made by UCI engine
+	QSignalSpy moveSpy(this, &ChessPlayer::moveMade);
+	QVERIFY(moveSpy.isValid());
+
+
+	// Act
+	// The Engine selected e2e4 as its best move
+	parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(moveSpy.count(), 1);
+
+	// the actual move made that the uciengine read
+	Chess::Move actualMove = qvariant_cast<Chess::Move>(moveSpy.at(0).at(0));
+
+	QCOMPARE(actualMove, expectedMove);
+	// Assert UCI engine is done thinking
+	QCOMPARE(state(), Observing);
 }
 
 QTEST_MAIN(tst_UciEngine)
