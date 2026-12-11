@@ -10,6 +10,7 @@
 #include <enginecombooption.h>
 #include <QSignalSpy>
 #include <memory>
+#include <QRegularExpression>
 
 class tst_UciEngine: public UciEngine
 {
@@ -34,6 +35,7 @@ class tst_UciEngine: public UciEngine
 		// UciEngine::parseLine
 		void testParseLineBestMoveValid();
 		void testParseLineIllegalBestMove();
+		void testParseLineUnexpectedBestMove();
 };
 
 tst_UciEngine::tst_UciEngine()
@@ -336,20 +338,21 @@ void tst_UciEngine::testParseLineBestMoveValid()
 	QVERIFY(board->setFenString(board->defaultFenString()));
 
 	// Set Board and state of uci enginge
-	setBoard(board.get(), Chess::Side::White);
-	setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	setState(Thinking);
+	tst_UciEngine engine;
+	engine.setBoard(board.get(), Chess::Side::White);
+	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
+	engine.setState(Thinking);
 
 	Chess::Move expectedMove = board->moveFromString("e2e4");
 
 	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(this, &ChessPlayer::moveMade);
+	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
 	QVERIFY(moveSpy.isValid());
 
 
 	// Act
 	// The Engine selected e2e4 as its best move
-	parseLine("bestmove e2e4");
+	engine.parseLine("bestmove e2e4");
 
 	// Assert
 	QCOMPARE(moveSpy.count(), 1);
@@ -359,7 +362,7 @@ void tst_UciEngine::testParseLineBestMoveValid()
 
 	QCOMPARE(actualMove, expectedMove);
 	// Assert UCI engine is done thinking
-	QCOMPARE(state(), Observing);
+	QCOMPARE(engine.state(), Observing);
 }
 
 void tst_UciEngine::testParseLineIllegalBestMove()
@@ -388,7 +391,7 @@ void tst_UciEngine::testParseLineIllegalBestMove()
 
 	// Act
 	// The Engine selected e2e5 as its illegal best move
-	parseLine("bestmove e2e5");
+	engine.parseLine("bestmove e2e5");
 
 	// Assert
 	QCOMPARE(moveSpy.count(), 0); // Does not move since move is illegal
@@ -401,7 +404,44 @@ void tst_UciEngine::testParseLineIllegalBestMove()
 	// Assert the engine lost
 	QCOMPARE(result.winner(), Chess::Side(Chess::Side::Black));
 	// Assert UCI engine is done thinking
-	QCOMPARE(state(), Observing);
+	QCOMPARE(engine.state(), Observing);
+}
+void tst_UciEngine::testParseLineUnexpectedBestMove()
+{
+	// Arrange
+	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
+
+	// Verify board creation
+	QVERIFY(board != nullptr);
+	QVERIFY(board->setFenString(board->defaultFenString()));
+
+	// Set Board and state of uci enginge
+	tst_UciEngine engine;
+	engine.setBoard(board.get(), Chess::Side::White);
+	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
+	engine.setState(Observing);
+
+	// Set up spy on move made by UCI engine
+	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
+	// Set up spy on result by engine
+	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
+
+	QVERIFY(moveSpy.isValid());
+	QVERIFY(resultSpy.isValid());
+
+	// Assert Unexpected move is displayed in the console and ignore in tests
+	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Unexpected move"));
+
+
+	// Act
+	// The Engine selected e2e5 as its illegal best move
+	parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(moveSpy.count(), 0); // Does not move since it was unexpected and returns
+	QCOMPARE(resultSpy.count(), 0);
+	QCOMPARE(engine.state(), Observing);
+
 }
 QTEST_MAIN(tst_UciEngine)
 #include "tst_uciengine.moc"
