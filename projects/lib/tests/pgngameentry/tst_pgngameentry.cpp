@@ -124,6 +124,7 @@ void tst_PgnGameEntry::matchResult()
 		"1. e4 e5 %1 \n"
 		).arg(gameResult);
 
+	// Mock read data
 	QBuffer buffer;
 	buffer.setData(pgn.toLatin1());
 	QVERIFY(buffer.open(QIODevice::ReadOnly));
@@ -138,6 +139,7 @@ void tst_PgnGameEntry::matchResult()
 
 	// Set up result filter
 	PgnGameFilter filter;
+	// Let existing filtering logic determine which color is each player based on name in PGN
 	filter.setPlayer(firstPlayer, Chess::Side::NoSide);
 	filter.setResult(resultFilter);
 	filter.setResultInverted(isInverted);
