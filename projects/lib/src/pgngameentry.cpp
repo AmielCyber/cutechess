@@ -192,56 +192,9 @@ bool PgnGameEntry::match(const PgnGameFilter& filter) const
 			break;
 		case ResultTag:
 		{
-			if (filter.result() == PgnGameFilter::AnyResult)
-				break;
-
-			Chess::Result result(QString::fromLatin1(str, size));
-			int winner = 0;
-
-			if (!result.winner().isNull())
-			{
-				if (whitePlayer == 1)
-					winner = result.winner() + 1;
-				else
-				{
-					if (result.winner() == Chess::Side::White)
-						winner = 2;
-					else
-						winner = 1;
-				}
-			}
-
-			bool ok;
-			switch (filter.result())
-			{
-			case PgnGameFilter::EitherPlayerWins:
-				ok = !result.winner().isNull();
-				break;
-			case PgnGameFilter::WhiteWins:
-				ok = result.winner() == Chess::Side::White;
-				break;
-			case PgnGameFilter::BlackWins:
-				ok = result.winner() == Chess::Side::Black;
-				break;
-			case PgnGameFilter::FirstPlayerWins:
-				ok = winner == 1;
-				break;
-			case PgnGameFilter::FirstPlayerLoses:
-				ok = winner == 2;
-				break;
-			case PgnGameFilter::Draw:
-				ok = result.isDraw();
-				break;
-			case PgnGameFilter::Unfinished:
-				ok = result.isNone();
-				break;
-			default:
-				ok = true;
-				break;
-			}
-
-			if (ok == filter.isResultInverted())
+			if(!matchesResult(filter, std::string_view(str, static_cast<std::size_t>(size)), whitePlayer))
 				return false;
+			break;
 		}
 			break;
 		default:
@@ -259,6 +212,63 @@ void PgnGameEntry::addTag(const QByteArray& tagValue)
 
 	m_data.append(char(size));
 	m_data.append(tagValue.constData(), size);
+}
+
+bool PgnGameEntry::matchesResult(const PgnGameFilter& filter, std::string_view str,
+								 int whitePlayer) const
+{
+	if (filter.result() == PgnGameFilter::AnyResult)
+		return true;
+
+	Chess::Result result(QString::fromLatin1(str.data(), str.size()));
+	int winner = 0;
+
+	if (!result.winner().isNull())
+	{
+		if (whitePlayer == 1)
+			winner = result.winner() + 1;
+		else
+		{
+			if (result.winner() == Chess::Side::White)
+				winner = 2;
+			else
+				winner = 1;
+		}
+	}
+
+	bool ok;
+	switch (filter.result())
+	{
+	case PgnGameFilter::EitherPlayerWins:
+		ok = !result.winner().isNull();
+		break;
+	case PgnGameFilter::WhiteWins:
+		ok = result.winner() == Chess::Side::White;
+		break;
+	case PgnGameFilter::BlackWins:
+		ok = result.winner() == Chess::Side::Black;
+		break;
+	case PgnGameFilter::FirstPlayerWins:
+		ok = winner == 1;
+		break;
+	case PgnGameFilter::FirstPlayerLoses:
+		ok = winner == 2;
+		break;
+	case PgnGameFilter::Draw:
+		ok = result.isDraw();
+		break;
+	case PgnGameFilter::Unfinished:
+		ok = result.isNone();
+		break;
+	default:
+		ok = true;
+		break;
+	}
+
+	if (ok == filter.isResultInverted())
+		return false;
+
+	return true;
 }
 
 void PgnGameEntry::clear()
