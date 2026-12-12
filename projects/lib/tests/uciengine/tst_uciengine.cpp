@@ -399,43 +399,25 @@ void tst_UciEngine::testParseLineBestMoveValid()
 void tst_UciEngine::testParseLineIllegalBestMove()
 {
 	// Arrange
-	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
-
-	// Verify board creation
-	QVERIFY(board != nullptr);
-	QVERIFY(board->setFenString(board->defaultFenString()));
-
-	// Set Board and state of uci enginge
-	tst_UciEngine engine;
-	engine.setBoard(board.get(), Chess::Side::White);
-	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	engine.setState(Thinking);
-
-	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
-	// Set up spy on result by engine
-	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
-
-	QVERIFY(moveSpy.isValid());
-	QVERIFY(resultSpy.isValid());
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
 
 
-	// Act
-	// The Engine selected e2e5 as its illegal best move
-	engine.parseLine("bestmove e2e5");
+	// Act make illegal move
+	fixture.engine.parseLine("bestmove e2e5");
 
 	// Assert
-	QCOMPARE(moveSpy.count(), 0); // Does not move since move is illegal
-	QCOMPARE(resultSpy.count(), 1);
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since move is illegal
+	QCOMPARE(fixture.resultSpy.count(), 1);
 
 	// the actual move made that the uciengine read
-	auto result = qvariant_cast<Chess::Result>(resultSpy.at(0).at(0));
+	auto result = qvariant_cast<Chess::Result>(fixture.resultSpy.at(0).at(0));
 
 	QCOMPARE(result.type(), Chess::Result::IllegalMove);
 	// Assert the engine lost
 	QCOMPARE(result.winner(), Chess::Side(Chess::Side::Black));
 	// Assert UCI engine is done thinking
-	QCOMPARE(engine.state(), Observing);
+	QCOMPARE(fixture.engine.state(), Observing);
 }
 void tst_UciEngine::testParseLineUnexpectedBestMove()
 {
