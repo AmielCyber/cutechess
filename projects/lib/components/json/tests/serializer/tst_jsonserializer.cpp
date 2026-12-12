@@ -26,6 +26,7 @@
 #include <QtTest/QTest>
 #include <jsonparser.h>
 #include <jsonserializer.h>
+#include "../data/json_testdata.h"
 
 class tst_JsonSerializer: public QObject
 {
@@ -44,108 +45,12 @@ Q_DECLARE_METATYPE(QVariant)
 
 QVariant tst_JsonSerializer::sample1() const
 {
-	QVariantList list;
-	list << "GML" << "XML";
-
-	QVariantMap glossDef;
-	glossDef["para"] = "A meta-markup language, used to create markup "
-			   "languages such as DocBook.";
-	glossDef["GlossSeeAlso"] = list;
-
-	QVariantMap glossEntry;
-	glossEntry["ID"] = "SGML";
-	glossEntry["SortAs"] = "SGML";
-	glossEntry["GlossTerm"] = "Standard Generalized Markup Language";
-	glossEntry["Acronym"] = "SGML";
-	glossEntry["Abbrev"] = "ISO 8879:1986";
-	glossEntry["GlossDef"] = glossDef;
-	glossEntry["GlossSee"] = "markup";
-
-	QVariantMap glossList;
-	glossList["GlossEntry"] = glossEntry;
-
-	QVariantMap glossDiv;
-	glossDiv["title"] = "S";
-	glossDiv["GlossList"] = glossList;
-
-	QVariantMap glossary;
-	glossary["title"] = "example glossary";
-	glossary["GlossDiv"] = glossDiv;
-
-	QVariantMap map;
-	map["glossary"] = glossary;
-
-	return QVariant(map);
+	return JsonTestData::sample1();
 }
 
 QVariant tst_JsonSerializer::sample2() const
 {
-	QVariantList list;
-
-	QVariantMap map;
-
-	QVariantMap tmp;
-	tmp["id"] = "1001";
-	tmp["type"] = "Regular";
-	list << tmp;
-
-	tmp["id"] = "1002";
-	tmp["type"] = "Chocolate";
-	list << tmp;
-
-	tmp["id"] = "1003";
-	tmp["type"] = "Blueberry";
-	list << tmp;
-
-	tmp["id"] = "1004";
-	tmp["type"] = "Devil's Food";
-	list << tmp;
-
-	QVariantMap batter;
-	batter["batter"] = list;
-
-	map["id"] = "0001";
-	map["type"] = "donut";
-	map["name"] = "Cake";
-	map["ppu"] = 0.55;
-	map["batters"] = batter;
-
-
-	list.clear();
-	tmp["id"] = "5001";
-	tmp["type"] = "None";
-	list << tmp;
-
-	tmp["id"] = "5002";
-	tmp["type"] = "Glazed";
-	list << tmp;
-
-	tmp["id"] = "5005";
-	tmp["type"] = "Sugar";
-	list << tmp;
-
-	tmp["id"] = "5007";
-	tmp["type"] = "Powdered Sugar";
-	list << tmp;
-
-	tmp["id"] = "5006";
-	tmp["type"] = "Chocolate with Sprinkles";
-	list << tmp;
-
-	tmp["id"] = "5003";
-	tmp["type"] = "Chocolate";
-	list << tmp;
-
-	tmp["id"] = "5004";
-	tmp["type"] = "Maple";
-	list << tmp;
-
-	map["topping"] = list;
-
-	list.clear();
-	list << map;
-
-	return QVariant(list);
+	return JsonTestData::sample2();
 }
 
 void tst_JsonSerializer::test_data() const
