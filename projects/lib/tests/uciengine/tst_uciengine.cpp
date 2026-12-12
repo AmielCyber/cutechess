@@ -8,6 +8,10 @@
 #include <enginespinoption.h>
 #include <enginetextoption.h>
 #include <enginecombooption.h>
+#include <QSignalSpy>
+#include <memory>
+#include <QRegularExpression>
+#include <QBuffer>
 
 class tst_UciEngine: public UciEngine
 {
@@ -15,6 +19,8 @@ class tst_UciEngine: public UciEngine
 
 	public:
 		tst_UciEngine();
+	private:
+		template<typename Engine = tst_UciEngine> struct BestMoveFixture;
 
 	private slots:
 		void testParseInfo_data();
@@ -29,6 +35,63 @@ class tst_UciEngine: public UciEngine
 		void testParseOptionString();
 		void testParseOptionCombo_data();
 		void testParseOptionCombo();
+		// UciEngine::parseLine
+		void testParseLineBestMoveValid();
+		void testParseLineIllegalBestMove();
+		void testParseLineUnexpectedBestMove();
+		void testParseLinePonderingBestMove();
+		void testParseLineWhileIgnoringThinkingBestMove();
+};
+class StubUciEngine: public tst_UciEngine
+{
+public:
+	bool forcePondering = false;
+	bool isPondering() const override
+	{
+		return forcePondering;
+	}
+};
+
+/**
+ * @brief The tst_UciEngine::BestMoveFixture class to use as
+ * fixture for parseLine method.
+ */
+template<typename Engine>
+struct tst_UciEngine::BestMoveFixture
+{
+	std::unique_ptr<Chess::Board> board{
+		Chess::BoardFactory::create("standard")
+		};
+	Engine engine;
+	QSignalSpy moveSpy{&engine, &ChessPlayer::moveMade};
+	QSignalSpy resultSpy{&engine, &ChessPlayer::resultClaim};
+
+	void clearSpies()
+	{
+		moveSpy.clear();
+		resultSpy.clear();
+	}
+
+
+	/**
+	 * @brief initialize board state and moveSpy and resultSpy.
+	 * @param state The state of the chess engine.
+	 * @return True if the fixture initialized successfully.
+	 */
+	bool initialize(State state = Thinking)
+	{
+		if(board == nullptr)
+			return false;
+		if(!board->setFenString(board->defaultFenString()))
+			return false;
+		engine.setBoard(board.get(), Chess::Side::White);
+		engine.setTimeControl(TimeControl("inf"));
+		engine.setState(state);
+
+		clearSpies();
+
+		return moveSpy.isValid() && resultSpy.isValid();
+	}
 };
 
 tst_UciEngine::tst_UciEngine()
@@ -321,5 +384,140 @@ void tst_UciEngine::testParseOptionCombo()
 	delete opt;
 }
 
+void tst_UciEngine::testParseLineBestMoveValid()
+{
+	// Arrange
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
+
+	Chess::Move expectedMove = fixture.board->moveFromString("e2e4");
+
+	// Act
+	fixture.engine.parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(fixture.moveSpy.count(), 1);
+
+	// the actual move made that the uciengine read
+	Chess::Move actualMove = qvariant_cast<Chess::Move>(fixture.moveSpy.at(0).at(0));
+
+	QCOMPARE(actualMove, expectedMove);
+	// Assert UCI engine is done thinking
+	QCOMPARE(fixture.engine.state(), Observing);
+}
+
+void tst_UciEngine::testParseLineIllegalBestMove()
+{
+	// Arrange
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
+
+
+	// Act make illegal move
+	fixture.engine.parseLine("bestmove e2e5");
+
+	// Assert
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since move is illegal
+	QCOMPARE(fixture.resultSpy.count(), 1);
+
+	// the actual move made that the uciengine read
+	auto result = qvariant_cast<Chess::Result>(fixture.resultSpy.at(0).at(0));
+
+	QCOMPARE(result.type(), Chess::Result::IllegalMove);
+	// Assert the engine lost
+	QCOMPARE(result.winner(), Chess::Side(Chess::Side::Black));
+	// Assert UCI engine is done thinking
+	QCOMPARE(fixture.engine.state(), Observing);
+}
+void tst_UciEngine::testParseLineUnexpectedBestMove()
+{
+	// Arrange
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize(Observing));
+
+	// Assert Unexpected move is displayed in the console and ignore in tests
+	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Unexpected move"));
+
+
+	// Act
+	// The Engine selected e2e5 as its was Observing
+	fixture.engine.parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it was unexpected and returns
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), Observing);
+
+}
+void tst_UciEngine::testParseLinePonderingBestMove()
+{
+
+	// Arrange
+	BestMoveFixture<StubUciEngine> fixture;
+	QVERIFY(fixture.initialize());
+
+	// establish move history
+	fixture.engine.parseLine("bestmove e2e4");
+	QCOMPARE(fixture.engine.state(), Observing);
+
+	// Stub pondering behavior
+	fixture.engine.forcePondering = true;
+
+	// Clear the first valid move
+	fixture.clearSpies();
+
+	// Assert pondering is displayed in the console and ignore in tests
+	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Premature bestmove"));
+
+
+	// Act pondering action
+	fixture.engine.parseLine("bestmove g1f3");
+
+	// Assert
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it is not the engines turn
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), Observing);
+
+}
+void tst_UciEngine::testParseLineWhileIgnoringThinkingBestMove()
+{
+	// Arrange
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
+
+	// Fake engine communication
+	auto device = std::make_unique<QBuffer>();
+	QVERIFY(device->open(QIODevice::WriteOnly));
+	fixture.engine.setDevice(device.release()); // Transfer ownership
+
+	// establish ignore thinkigng behavior
+	fixture.engine.endGame(Chess::Result(Chess::Result::Draw));
+
+	QCOMPARE(fixture.engine.state(), FinishingGame);
+
+	fixture.clearSpies();
+
+	QSignalSpy thinkingSpy(&fixture.engine, &ChessPlayer::thinking);
+
+
+	QVERIFY(thinkingSpy.isValid());
+
+	// Verify that thinking is being ignored
+	fixture.engine.parseLine("info depth 1 score cp 20");
+	QCOMPARE(thinkingSpy.count(), 0);
+
+	// Act
+	fixture.engine.parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it is not the engines turn
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), FinishingGame);
+
+	// Verify that ignore thinking has ended
+	fixture.engine.parseLine("info depth 1 score cp 20");
+	QCOMPARE(thinkingSpy.count(), 1);
+
+}
 QTEST_MAIN(tst_UciEngine)
 #include "tst_uciengine.moc"

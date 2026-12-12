@@ -622,61 +622,7 @@ void UciEngine::parseLine(const QString& line)
 	}
 	else if (command == QLatin1String("bestmove"))
 	{
-		bool wasPondering = isPondering();
-		m_ponderState = NotPondering;
-		if (m_ignoreThinking)
-		{
-			m_ignoreThinking = false;
-			if (!m_bmBuffer.isEmpty())
-			{
-				const auto buf = m_bmBuffer;
-				for (const auto& l : buf)
-					write(l, Unbuffered);
-				m_bmBuffer.clear();
-			}
-			else
-				pong();
-			return;
-		}
-		else if (wasPondering)
-		{
-			qWarning("Premature bestmove while pondering from %s",
-				 qUtf8Printable(name()));
-			m_ponderMove = Chess::Move();
-			m_ponderMoveSan.clear();
-			m_moveStrings.truncate(m_moveStrings.lastIndexOf(' '));
-			pong();
-			return;
-		}
-
-		if (state() != Thinking)
-		{
-			if (state() == FinishingGame)
-				pong();
-			else
-				qWarning() << "Unexpected move from" << name();
-			return;
-		}
-
-		auto bestmove = tokenize(args);
-		QString moveString(bestmove.first.toString());
-		m_moveStrings += " " + moveString;
-		Chess::Move move = board()->moveFromString(moveString);
-		if (move.isNull())
-		{
-			forfeit(Chess::Result::IllegalMove, moveString);
-			return;
-		}
-
-		auto ponder = tokenize(bestmove.second);
-		if (m_canPonder && ponder.first == QLatin1String("ponder"))
-		{
-			board()->makeMove(move);
-			setPonderMove(tokenize(ponder.second).first.toString());
-			board()->undoMove();
-		}
-
-		emitMove(move);
+		handleBestMove(args);
 	}
 	else if (command == QLatin1String("readyok"))
 	{
@@ -816,6 +762,65 @@ void UciEngine::setPonderMove(const QString& moveString)
 		if (!m_ponderMove.isNull())
 			m_ponderMoveSan = board->moveString(m_ponderMove, Chess::Board::StandardAlgebraic);
 	}
+}
+
+void UciEngine::handleBestMove(QStringView args)
+{
+	bool wasPondering = isPondering();
+	m_ponderState = NotPondering;
+	if (m_ignoreThinking)
+	{
+		m_ignoreThinking = false;
+		if (!m_bmBuffer.isEmpty())
+		{
+			const auto buf = m_bmBuffer;
+			for (const auto& l : buf)
+				write(l, Unbuffered);
+			m_bmBuffer.clear();
+		}
+		else
+			pong();
+		return;
+	}
+	else if (wasPondering)
+	{
+		qWarning("Premature bestmove while pondering from %s",
+			 qUtf8Printable(name()));
+		m_ponderMove = Chess::Move();
+		m_ponderMoveSan.clear();
+		m_moveStrings.truncate(m_moveStrings.lastIndexOf(' '));
+		pong();
+		return;
+	}
+
+	if (state() != Thinking)
+	{
+		if (state() == FinishingGame)
+			pong();
+		else
+			qWarning() << "Unexpected move from" << name();
+		return;
+	}
+
+	auto bestmove = tokenize(args);
+	QString moveString(bestmove.first.toString());
+	m_moveStrings += " " + moveString;
+	Chess::Move move = board()->moveFromString(moveString);
+	if (move.isNull())
+	{
+		forfeit(Chess::Result::IllegalMove, moveString);
+		return;
+	}
+
+	auto ponder = tokenize(bestmove.second);
+	if (m_canPonder && ponder.first == QLatin1String("ponder"))
+	{
+		board()->makeMove(move);
+		setPonderMove(tokenize(ponder.second).first.toString());
+		board()->undoMove();
+	}
+
+	emitMove(move);
 }
 
 QString UciEngine::directPv(const QVarLengthArray<QStringView>& tokens)
