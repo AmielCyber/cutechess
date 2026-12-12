@@ -431,7 +431,7 @@ void tst_UciEngine::testParseLineUnexpectedBestMove()
 
 	// Act
 	// The Engine selected e2e5 as its was Observing
-	parseLine("bestmove e2e4");
+	fixture.engine.parseLine("bestmove e2e4");
 
 	// Assert
 	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it was unexpected and returns
