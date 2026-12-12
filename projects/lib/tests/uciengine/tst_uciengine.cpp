@@ -11,6 +11,7 @@
 #include <QSignalSpy>
 #include <memory>
 #include <QRegularExpression>
+#include <QBuffer>
 
 class tst_UciEngine: public UciEngine
 {
@@ -37,6 +38,7 @@ class tst_UciEngine: public UciEngine
 		void testParseLineIllegalBestMove();
 		void testParseLineUnexpectedBestMove();
 		void testParseLinePonderingBestMove();
+		void testParseLineWhileIgnoringThinkingBestMove();
 };
 class StubUciEngine: public tst_UciEngine
 {
@@ -498,6 +500,62 @@ void tst_UciEngine::testParseLinePonderingBestMove()
 	QCOMPARE(moveSpy.count(), 0); // Does not move since it is not the engines turn
 	QCOMPARE(resultSpy.count(), 0);
 	QCOMPARE(engine.state(), Observing);
+
+}
+void tst_UciEngine::testParseLineWhileIgnoringThinkingBestMove()
+{
+	// Arrange
+	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
+
+	// Verify board creation
+	QVERIFY(board != nullptr);
+	QVERIFY(board->setFenString(board->defaultFenString()));
+
+	// Set Board and state of uci enginge
+	tst_UciEngine engine;
+	engine.setBoard(board.get(), Chess::Side::White);
+	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
+	engine.setState(Thinking);
+
+	// Fake engine communication
+	auto device = std::make_unique<QBuffer>();
+	QVERIFY(device->open(QIODevice::WriteOnly));
+	engine.setDevice(device.release()); // Transfer ownership
+
+	// establish ignore thinkigng behavior
+	engine.endGame(Chess::Result(Chess::Result::Draw));
+
+	// Assert
+	QCOMPARE(engine.state(), FinishingGame);
+
+
+
+	// Set up spy on move made by UCI engine
+	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
+	// Set up spy on result by engine
+	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
+	// Set up thinkking by engine
+	QSignalSpy thinkingSpy(&engine, &ChessPlayer::thinking);
+
+	QVERIFY(moveSpy.isValid());
+	QVERIFY(resultSpy.isValid());
+	QVERIFY(thinkingSpy.isValid());
+
+	// Verify that thinking is being ignored
+	engine.parseLine("info depth 1 score cp 20");
+	QCOMPARE(thinkingSpy.count(), 0);
+
+	// Act
+	engine.parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(moveSpy.count(), 0); // Does not move since it is not the engines turn
+	QCOMPARE(resultSpy.count(), 0);
+	QCOMPARE(engine.state(), FinishingGame);
+
+	// Verify that ignore thinking has ended
+	engine.parseLine("info depth 1 score cp 20");
+	QCOMPARE(thinkingSpy.count(), 1);
 
 }
 QTEST_MAIN(tst_UciEngine)
