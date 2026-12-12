@@ -52,6 +52,10 @@ public:
 	}
 };
 
+/**
+ * @brief The tst_UciEngine::BestMoveFixture class to use as
+ * fixture for parseLine method.
+ */
 template<typename Engine>
 struct tst_UciEngine::BestMoveFixture
 {
@@ -68,6 +72,12 @@ struct tst_UciEngine::BestMoveFixture
 		resultSpy.clear();
 	}
 
+
+	/**
+	 * @brief initialize board state and moveSpy and resultSpy.
+	 * @param state The state of the chess engine.
+	 * @return True if the fixture initialized successfully.
+	 */
 	bool initialize(State state = Thinking)
 	{
 		if(board == nullptr)
