@@ -422,25 +422,8 @@ void tst_UciEngine::testParseLineIllegalBestMove()
 void tst_UciEngine::testParseLineUnexpectedBestMove()
 {
 	// Arrange
-	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
-
-	// Verify board creation
-	QVERIFY(board != nullptr);
-	QVERIFY(board->setFenString(board->defaultFenString()));
-
-	// Set Board and state of uci enginge
-	tst_UciEngine engine;
-	engine.setBoard(board.get(), Chess::Side::White);
-	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	engine.setState(Observing);
-
-	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
-	// Set up spy on result by engine
-	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
-
-	QVERIFY(moveSpy.isValid());
-	QVERIFY(resultSpy.isValid());
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize(Observing));
 
 	// Assert Unexpected move is displayed in the console and ignore in tests
 	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Unexpected move"));
@@ -451,9 +434,9 @@ void tst_UciEngine::testParseLineUnexpectedBestMove()
 	parseLine("bestmove e2e4");
 
 	// Assert
-	QCOMPARE(moveSpy.count(), 0); // Does not move since it was unexpected and returns
-	QCOMPARE(resultSpy.count(), 0);
-	QCOMPARE(engine.state(), Observing);
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it was unexpected and returns
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), Observing);
 
 }
 void tst_UciEngine::testParseLinePonderingBestMove()
