@@ -443,47 +443,30 @@ void tst_UciEngine::testParseLinePonderingBestMove()
 {
 
 	// Arrange
-	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
-
-	// Verify board creation
-	QVERIFY(board != nullptr);
-	QVERIFY(board->setFenString(board->defaultFenString()));
-
-	// Set Board and state of uci enginge
-	StubUciEngine engine;
-	engine.setBoard(board.get(), Chess::Side::White);
-	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	engine.setState(Thinking);
+	BestMoveFixture<StubUciEngine> fixture;
+	QVERIFY(fixture.initialize());
 
 	// establish move history
-	engine.parseLine("bestmove e2e4");
-
-	// Assert
-	QCOMPARE(engine.state(), Observing);
+	fixture.engine.parseLine("bestmove e2e4");
+	QCOMPARE(fixture.engine.state(), Observing);
 
 	// Stub pondering behavior
-	engine.forcePondering = true;
+	fixture.engine.forcePondering = true;
 
-
-	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
-	// Set up spy on result by engine
-	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
-
-	QVERIFY(moveSpy.isValid());
-	QVERIFY(resultSpy.isValid());
+	// Clear the first valid move
+	fixture.clearSpies();
 
 	// Assert pondering is displayed in the console and ignore in tests
 	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Premature bestmove"));
 
 
 	// Act pondering action
-	engine.parseLine("bestmove g1f3");
+	fixture.engine.parseLine("bestmove g1f3");
 
 	// Assert
-	QCOMPARE(moveSpy.count(), 0); // Does not move since it is not the engines turn
-	QCOMPARE(resultSpy.count(), 0);
-	QCOMPARE(engine.state(), Observing);
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it is not the engines turn
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), Observing);
 
 }
 void tst_UciEngine::testParseLineWhileIgnoringThinkingBestMove()
