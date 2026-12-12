@@ -83,6 +83,7 @@ class LIB_EXPORT UciEngine : public ChessEngine
 		QString positionString();
 		void sendPosition();
 		void setPonderMove(const QString& moveString);
+		void handleBestMove(QStringView args);
 
 		QString m_variantOption;
 		QString m_startFen;
