@@ -377,38 +377,23 @@ void tst_UciEngine::testParseOptionCombo()
 void tst_UciEngine::testParseLineBestMoveValid()
 {
 	// Arrange
-	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
 
-	// Verify board creation
-	QVERIFY(board != nullptr);
-	QVERIFY(board->setFenString(board->defaultFenString()));
-
-	// Set Board and state of uci enginge
-	tst_UciEngine engine;
-	engine.setBoard(board.get(), Chess::Side::White);
-	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	engine.setState(Thinking);
-
-	Chess::Move expectedMove = board->moveFromString("e2e4");
-
-	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
-	QVERIFY(moveSpy.isValid());
-
+	Chess::Move expectedMove = fixture.board->moveFromString("e2e4");
 
 	// Act
-	// The Engine selected e2e4 as its best move
-	engine.parseLine("bestmove e2e4");
+	fixture.engine.parseLine("bestmove e2e4");
 
 	// Assert
-	QCOMPARE(moveSpy.count(), 1);
+	QCOMPARE(fixture.moveSpy.count(), 1);
 
 	// the actual move made that the uciengine read
-	Chess::Move actualMove = qvariant_cast<Chess::Move>(moveSpy.at(0).at(0));
+	Chess::Move actualMove = qvariant_cast<Chess::Move>(fixture.moveSpy.at(0).at(0));
 
 	QCOMPARE(actualMove, expectedMove);
 	// Assert UCI engine is done thinking
-	QCOMPARE(engine.state(), Observing);
+	QCOMPARE(fixture.engine.state(), Observing);
 }
 
 void tst_UciEngine::testParseLineIllegalBestMove()
