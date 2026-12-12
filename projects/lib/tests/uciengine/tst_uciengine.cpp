@@ -19,6 +19,8 @@ class tst_UciEngine: public UciEngine
 
 	public:
 		tst_UciEngine();
+	private:
+		template<typename Engine = tst_UciEngine> struct BestMoveFixture;
 
 	private slots:
 		void testParseInfo_data();
@@ -47,6 +49,38 @@ public:
 	bool isPondering() const override
 	{
 		return forcePondering;
+	}
+};
+
+template<typename Engine>
+struct tst_UciEngine::BestMoveFixture
+{
+	std::unique_ptr<Chess::Board> board{
+		Chess::BoardFactory::create("standard")
+		};
+	Engine engine;
+	QSignalSpy moveSpy{&engine, &ChessPlayer::moveMade};
+	QSignalSpy resultSpy{&engine, &ChessPlayer::resultClaim};
+
+	void clearSpies()
+	{
+		moveSpy.clear();
+		resultSpy.clear();
+	}
+
+	bool initialize(State state = Thinking)
+	{
+		if(board == nullptr)
+			return false;
+		if(!board->setFenString(board->defaultFenString()))
+			return false;
+		engine.setBoard(board.get(), Chess::Side::White);
+		engine.setTimeControl(TimeControl("inf"));
+		engine.setState(state);
+
+		clearSpies();
+
+		return moveSpy.isValid() && resultSpy.isValid();
 	}
 };
 
