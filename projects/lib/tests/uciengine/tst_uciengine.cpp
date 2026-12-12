@@ -472,56 +472,40 @@ void tst_UciEngine::testParseLinePonderingBestMove()
 void tst_UciEngine::testParseLineWhileIgnoringThinkingBestMove()
 {
 	// Arrange
-	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
-
-	// Verify board creation
-	QVERIFY(board != nullptr);
-	QVERIFY(board->setFenString(board->defaultFenString()));
-
-	// Set Board and state of uci enginge
-	tst_UciEngine engine;
-	engine.setBoard(board.get(), Chess::Side::White);
-	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
-	engine.setState(Thinking);
+	BestMoveFixture<> fixture;
+	QVERIFY(fixture.initialize());
 
 	// Fake engine communication
 	auto device = std::make_unique<QBuffer>();
 	QVERIFY(device->open(QIODevice::WriteOnly));
-	engine.setDevice(device.release()); // Transfer ownership
+	fixture.engine.setDevice(device.release()); // Transfer ownership
 
 	// establish ignore thinkigng behavior
-	engine.endGame(Chess::Result(Chess::Result::Draw));
+	fixture.engine.endGame(Chess::Result(Chess::Result::Draw));
 
-	// Assert
-	QCOMPARE(engine.state(), FinishingGame);
+	QCOMPARE(fixture.engine.state(), FinishingGame);
+
+	fixture.clearSpies();
+
+	QSignalSpy thinkingSpy(&fixture.engine, &ChessPlayer::thinking);
 
 
-
-	// Set up spy on move made by UCI engine
-	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
-	// Set up spy on result by engine
-	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
-	// Set up thinkking by engine
-	QSignalSpy thinkingSpy(&engine, &ChessPlayer::thinking);
-
-	QVERIFY(moveSpy.isValid());
-	QVERIFY(resultSpy.isValid());
 	QVERIFY(thinkingSpy.isValid());
 
 	// Verify that thinking is being ignored
-	engine.parseLine("info depth 1 score cp 20");
+	fixture.engine.parseLine("info depth 1 score cp 20");
 	QCOMPARE(thinkingSpy.count(), 0);
 
 	// Act
-	engine.parseLine("bestmove e2e4");
+	fixture.engine.parseLine("bestmove e2e4");
 
 	// Assert
-	QCOMPARE(moveSpy.count(), 0); // Does not move since it is not the engines turn
-	QCOMPARE(resultSpy.count(), 0);
-	QCOMPARE(engine.state(), FinishingGame);
+	QCOMPARE(fixture.moveSpy.count(), 0); // Does not move since it is not the engines turn
+	QCOMPARE(fixture.resultSpy.count(), 0);
+	QCOMPARE(fixture.engine.state(), FinishingGame);
 
 	// Verify that ignore thinking has ended
-	engine.parseLine("info depth 1 score cp 20");
+	fixture.engine.parseLine("info depth 1 score cp 20");
 	QCOMPARE(thinkingSpy.count(), 1);
 
 }
