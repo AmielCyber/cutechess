@@ -36,6 +36,16 @@ class tst_UciEngine: public UciEngine
 		void testParseLineBestMoveValid();
 		void testParseLineIllegalBestMove();
 		void testParseLineUnexpectedBestMove();
+		void testParseLinePonderingBestMove();
+};
+class StubUciEngine: public tst_UciEngine
+{
+public:
+	bool forcePondering = false;
+	bool isPondering() const override
+	{
+		return forcePondering;
+	}
 };
 
 tst_UciEngine::tst_UciEngine()
@@ -434,11 +444,58 @@ void tst_UciEngine::testParseLineUnexpectedBestMove()
 
 
 	// Act
-	// The Engine selected e2e5 as its illegal best move
+	// The Engine selected e2e5 as its was Observing
 	parseLine("bestmove e2e4");
 
 	// Assert
 	QCOMPARE(moveSpy.count(), 0); // Does not move since it was unexpected and returns
+	QCOMPARE(resultSpy.count(), 0);
+	QCOMPARE(engine.state(), Observing);
+
+}
+void tst_UciEngine::testParseLinePonderingBestMove()
+{
+
+	// Arrange
+	std::unique_ptr<Chess::Board> board(Chess::BoardFactory::create("standard"));
+
+	// Verify board creation
+	QVERIFY(board != nullptr);
+	QVERIFY(board->setFenString(board->defaultFenString()));
+
+	// Set Board and state of uci enginge
+	StubUciEngine engine;
+	engine.setBoard(board.get(), Chess::Side::White);
+	engine.setTimeControl(TimeControl("inf"));	// Avoids timeout behavior
+	engine.setState(Thinking);
+
+	// establish move history
+	engine.parseLine("bestmove e2e4");
+
+	// Assert
+	QCOMPARE(engine.state(), Observing);
+
+	// Stub pondering behavior
+	engine.forcePondering = true;
+
+
+	// Set up spy on move made by UCI engine
+	QSignalSpy moveSpy(&engine, &ChessPlayer::moveMade);
+	// Set up spy on result by engine
+	QSignalSpy resultSpy(&engine, &ChessPlayer::resultClaim);
+
+	QVERIFY(moveSpy.isValid());
+	QVERIFY(resultSpy.isValid());
+
+	// Assert pondering is displayed in the console and ignore in tests
+	QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Premature bestmove"));
+
+
+	// Act pondering action
+	engine.parseLine("bestmove g1f3");
+
+	// Assert
+	QCOMPARE(moveSpy.count(), 0); // Does not move since it is not the engines turn
 	QCOMPARE(resultSpy.count(), 0);
 	QCOMPARE(engine.state(), Observing);
 
