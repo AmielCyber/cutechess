@@ -305,6 +305,7 @@ if(WITH_TESTS)
     add_unit_test(chessengine projects/lib/tests/chessengine/tst_chessengine.cpp)
     add_unit_test(jsonparser projects/lib/components/json/tests/parser/tst_jsonparser.cpp)
 	add_unit_test(jsonserializer projects/lib/components/json/tests/serializer/tst_jsonserializer.cpp)
+    add_unit_test(pgngameentry projects/lib/tests/pgngameentry/tst_pgngameentry.cpp)
 endif()
 
 # GUI TESTS

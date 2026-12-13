@@ -91,6 +91,7 @@ class LIB_EXPORT PgnGameEntry
 
 	private:
 		void addTag(const QByteArray& tagValue);
+		bool matchesResult(const PgnGameFilter& filter, std::string_view str, int whitePlayer) const;
 
 		QByteArray m_data;
 
